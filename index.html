@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flappy Meteor - 100 Rockets Fixed Scroll</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            touch-action: none;
+        }
+        body {
+            background: #010104;
+            color: white;
+            font-family: 'Poppins', sans-serif;
+            text-align: center;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #space-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            background: radial-gradient(circle at center, #1b0c42 0%, #050214 70%, #000000 100%);
+        }
+
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        canvas {
+            background: rgba(10, 10, 30, 0.85);
+            border: 2px solid #00f2fe;
+            border-radius: 16px;
+            box-shadow: 0 0 30px rgba(0, 242, 254, 0.3);
+            display: block;
+            width: 100%;
+            max-width: 400px;
+            height: 500px;
+        }
+
+        .ui-panel {
+            width: 100%;
+            max-width: 400px;
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, #00f2fe, #bf00ff);
+            border: none;
+            color: white;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            flex: 1;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.4);
+            transition: 0.2s;
+        }
+        .action-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 25px #bf00ff;
+        }
+
+        .modal {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(2, 2, 10, 0.98);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+            border-radius: 16px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 20px;
+        }
+        .modal.active {
+            display: flex;
+        }
+
+        .modal h2 {
+            font-size: 1rem;
+            background: linear-gradient(135deg, #00f2fe, #bf00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 5px 0 10px 0;
+            flex-shrink: 0;
+        }
+
+        /* Förbättrad scrollbox som garanterar att alla 100 syns */
+        .shop-list, .score-list {
+            width: 100%;
+            height: 380px;
+            max-height: 380px;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-right: 5px;
+            border: 1px solid rgba(0, 242, 254, 0.2);
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .shop-item, .score-item {
+            background: rgba(22, 11, 51, 0.8);
+            border: 1px solid rgba(0, 242, 254, 0.4);
+            padding: 10px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            flex-shrink: 0;
+        }
+
+        .shop-item.equipped {
+            border-color: #00ffcc;
+            box-shadow: inset 0 0 10px rgba(0,255,204,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="space-bg"></div>
+
+    <div class="game-wrapper">
+        <canvas id="gameCanvas" width="400" height="500"></canvas>
+
+        <div class="ui-panel">
+            <button class="action-btn" onclick="openModal('shopModal')">🛒 Rocket Shop (100)</button>
+            <button class="action-btn" onclick="openModal('scoreModal')">🏆 Highscore</button>
+        </div>
+
+        <div id="shopModal" class="modal">
+            <h2>ROCKET SHOP (1-100 MODELS)</h2>
+            <div class="shop-list" id="shopList"></div>
+            <button class="action-btn" style="flex-shrink:0; width:100%; max-width:200px;" onclick="closeModal('shopModal')">Back</button>
+        </div>
+
+        <div id="scoreModal" class="modal">
+            <h2>LEADERBOARD</h2>
+            <div class="score-list" id="scoreList">
+                <div class="score-item"><span>1. 👑 CosmicAce</span> <strong>12,500,000 pts</strong></div>
+                <div class="score-item"><span>2. ⚡ StarLord</span> <strong>8,902,000 pts</strong></div>
+                <div class="score-item"><span>3. 🚀 NebulaGhost</span> <strong>5,401,000 pts</strong></div>
+                <div class="score-item"><span>4. 🔥 NovaStrikker</span> <strong>3,100,000 pts</strong></div>
+                <div class="score-item" style="border-color: #00f2fe;"><span>5. 👤 You (Player)</span> <strong id="playerHighScore">0 pts</strong></div>
+            </div>
+            <button class="action-btn" style="flex-shrink:0; width:100%; max-width:200px;" onclick="closeModal('scoreModal')">Back</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let score = 0;
+        let coins = parseInt(localStorage.getItem('space_coins')) || 0;
+        let highscore = parseInt(localStorage.getItem('space_highscore')) || 0;
+        let gameRunning = false;
+        let animationId = null;
+
+        let shipY = 250;
+        let shipX = 80;
+        let shipVelocityY = 0;
+        const gravity = 0.16;
+        const jumpStrength = -3.8;
+        const shipWidth = 35;
+        const shipHeight = 35;
+
+        // Skapar EXAKT 100 unika raketer
+        const ships = [];
+        const colorPalette = ["#00f2fe", "#00ffcc", "#7928ca", "#0070f3", "#bf00ff", "#ffaa00", "#ff0055", "#00ff66", "#ff3300", "#cc00ff"];
+
+        for (let i = 1; i <= 100; i++) {
+            let name = "";
+            let price = 0;
+            let color = colorPalette[(i - 1) % colorPalette.length];
+
+            if (i === 100) {
+                name = "👑 GODFATHER OMEGA (1 Million)";
+                price = 1000000;
+                color = "#ff0055";
+            } else if (i >= 90) {
+                name = `Mythic X-${i}`;
+                price = 150000 + ((i - 90) * 10000);
+                color = "#ffaa00";
+            } else if (i >= 60) {
+                name = `Epic Cruiser ${i}`;
+                price = 30000 + ((i - 60) * 3500);
+                color = "#bf00ff";
+            } else if (i >= 20) {
+                name = `Rare Fighter ${i}`;
+                price = 2500 + ((i - 20) * 600);
+                color = "#00ffcc";
+            } else {
+                name = i === 1 ? "Standard Blue" : `Stalker Mk-${i}`;
+                price = i === 1 ? 0 : (i - 1) * 300;
+            }
+
+            ships.push({
+                id: i - 1,
+                name: `${i}. ${name}`,
+                price: price,
+                color: color,
+                unlocked: (i === 1)
+            });
+        }
+
+        let equippedShipId = parseInt(localStorage.getItem('equipped_ship')) || 0;
+        let savedUnlocked = JSON.parse(localStorage.getItem('unlocked_ships'));
+        if (savedUnlocked) {
+            ships.forEach(s => { if (savedUnlocked.includes(s.id)) s.unlocked = true; });
+        }
+
+        let meteors = [];
+        let coinRings = [];
+
+        function triggerFlap(e) {
+            if (!gameRunning) return;
+            shipVelocityY = jumpStrength;
+            if (e) e.preventDefault();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') triggerFlap(e);
+        });
+        canvas.addEventListener('click', () => triggerFlap());
+        canvas.addEventListener('touchstart', (e) => triggerFlap(e), { passive: false });
+
+        function startGame() {
+            if (animationId) cancelAnimationFrame(animationId);
+            score = 0;
+            meteors = [];
+            coinRings = [];
+            shipY = 250;
+            shipVelocityY = 0;
+            gameRunning = true;
+            loop();
+        }
+
+        function spawnMeteor() {
+            meteors.push({
+                x: canvas.width + 40,
+                y: Math.random() * (canvas.height - 120) + 60,
+                size: 26 + Math.random() * 10,
+                speed: 0.8 + Math.random() * 0.3
+            });
+        }
+
+        function spawnCoinRing() {
+            coinRings.push({
+                x: canvas.width + 40,
+                y: Math.random() * (canvas.height - 140) + 70,
+                radius: 20,
+                speed: 0.8,
+                collected: false
+            });
+        }
+
+        function update() {
+            if (!gameRunning) return;
+
+            shipVelocityY += gravity;
+            shipY += shipVelocityY;
+
+            if (shipY < 0 || shipY > canvas.height - shipHeight) {
+                gameOver();
+                return;
+            }
+
+            score++;
+
+            if (Math.random() < 0.009) spawnMeteor();
+            if (Math.random() < 0.012) spawnCoinRing();
+
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                meteors[i].x -= meteors[i].speed;
+
+                let dx = (shipX + shipWidth/2) - (meteors[i].x + meteors[i].size/2);
+                let dy = (shipY + shipHeight/2) - (meteors[i].y + meteors[i].size/2);
+                let dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist < (shipWidth/2 + meteors[i].size/2 - 7)) {
+                    gameOver();
+                    return;
+                }
+
+                if (meteors[i].x < -50) meteors.splice(i, 1);
+            }
+
+            for (let i = coinRings.length - 1; i >= 0; i--) {
+                let ring = coinRings[i];
+                ring.x -= ring.speed;
+
+                if (!ring.collected) {
+                    let dx = (shipX + shipWidth/2) - ring.x;
+                    let dy = (shipY + shipHeight/2) - ring.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+
+                    if (dist < ring.radius) {
+                        ring.collected = true;
+                        coins += 15;
+                        score += 60;
+                        localStorage.setItem('space_coins', coins);
+                    }
+                }
+
+                if (ring.x < -40) coinRings.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            coinRings.forEach(ring => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = ring.collected ? "rgba(0, 255, 204, 0.2)" : "#00ffcc";
+                ctx.shadowColor = "#00ffcc";
+                ctx.shadowBlur = ring.collected ? 0 : 12;
+                ctx.stroke();
+                ctx.closePath();
+                ctx.restore();
+            });
+
+            ctx.fillStyle = "#ff3366";
+            ctx.shadowColor = "#ff0055";
+            ctx.shadowBlur = 10;
+            meteors.forEach(m => {
+                ctx.beginPath();
+                ctx.arc(m.x + m.size/2, m.y + m.size/2, m.size/2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            let currentShip = ships[equippedShipId];
+            ctx.save();
+            ctx.fillStyle = currentShip.color;
+            ctx.shadowColor = currentShip.color;
+            ctx.shadowBlur = 20;
+            
+            ctx.beginPath();
+            ctx.translate(shipX + shipWidth/2, shipY + shipHeight/2);
+            ctx.rotate(Math.min(Math.PI / 4, Math.max(-Math.PI / 4, shipVelocityY * 0.08)));
+            ctx.rect(-shipWidth/2, -shipHeight/2, shipWidth, shipHeight);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = "white";
+            ctx.font = "bold 13px 'Poppins', sans-serif";
+            ctx.textAlign = "left";
+            ctx.fillText(`Score: ${score}`, 15, 25);
+            ctx.textAlign = "right";
+            ctx.fillText(`Coins: ${coins} 🪙`, canvas.width - 15, 25);
+        }
+
+        function loop() {
+            if (!gameRunning) return;
+            update();
+            draw();
+            animationId = requestAnimationFrame(loop);
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            if (animationId) cancelAnimationFrame(animationId);
+            
+            if (score > highscore) {
+                highscore = score;
+                localStorage.setItem('space_highscore', highscore);
+                document.getElementById('playerHighScore').innerText = `${highscore.toLocaleString()} pts`;
+            }
+            alert(`Crash! You scored ${score} points and now have ${coins} coins.`);
+            startGame();
+        }
+
+        function openModal(id) {
+            gameRunning = false;
+            if (animationId) cancelAnimationFrame(animationId);
+            document.getElementById(id).classList.add('active');
+            if (id === 'shopModal') renderShop();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+            if (id === 'shopModal' && !gameRunning) startGame();
+        }
+
+        function renderShop() {
+            let list = document.getElementById('shopList');
+            list.innerHTML = '';
+
+            ships.forEach(s => {
+                let isEquipped = s.id === equippedShipId;
+                let item = document.createElement('div');
+                item.className = `shop-item ${isEquipped ? 'equipped' : ''}`;
+                
+                let actionBtn = "";
+                if (isEquipped) {
+                    actionBtn = "<span style='color:#00ffcc; font-weight:bold;'>Equipped</span>";
+                } else if (s.unlocked) {
+                    actionBtn = `<button class="action-btn" style="padding:4px 8px; font-size:0.7rem;" onclick="equipShip(${s.id})">Select</button>`;
+                } else {
+                    actionBtn = `<button class="action-btn" style="padding:4px 8px; font-size:0.7rem;" onclick="buyShip(${s.id})">Buy (${s.price.toLocaleString()} 🪙)</button>`;
+                }
+
+                item.innerHTML = `
+                    <div style="text-align:left;">
+                        <strong style="color:${s.color}">${s.name}</strong><br>
+                        <span style="font-size:0.65rem; color:#a0aec0;">Price: ${s.price.toLocaleString()} coins</span>
+                    </div>
+                    <div>${actionBtn}</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function buyShip(id) {
+            let s = ships[id];
+            if (coins >= s.price) {
+                coins -= s.price;
+                s.unlocked = true;
+                localStorage.setItem('space_coins', coins);
+                
+                let unlockedIds = ships.filter(ship => ship.unlocked).map(ship => ship.id);
+                localStorage.setItem('unlocked_ships', JSON.stringify(unlockedIds));
+                
+                equipShip(id);
+                renderShop();
+            } else {
+                alert("You don't have enough coins! Fly through more circles in the game.");
+            }
+        }
+
+        function equipShip(id) {
+            equippedShipId = id;
+            localStorage.setItem('equipped_ship', id);
+            renderShop();
+        }
+
+        document.getElementById('playerHighScore').innerText = `${highscore.toLocaleString()} pts`;
+        startGame();
+    </script>
+</body>
+</html>
